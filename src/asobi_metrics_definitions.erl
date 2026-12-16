@@ -35,6 +35,10 @@ exported; correctness-critical money totals belong in the game's own ledger.
 %% Straddles the tick rate: worlds default to 50 ms, and some run at 80 ms.
 -define(TICK_BUCKETS, [0.001, 0.005, 0.01, 0.025, 0.05, 0.08, 0.1, 0.25, 0.5, 1]).
 
+%% Every `_seconds` metric is declared with `{duration_unit, false}`: the values
+%% are already seconds. Without it prometheus.erl reads the suffix as a duration
+%% unit and converts each value from native time units, so 120 seconds would be
+%% exported as 1.2e-7.
 -spec declare() -> ok.
 declare() ->
     counters(),
@@ -272,37 +276,43 @@ histograms() ->
         {name, asobi_match_duration_seconds},
         {help, "Wall-clock duration of a finished match."},
         {labels, []},
-        {buckets, ?MATCH_DURATION_BUCKETS}
+        {buckets, ?MATCH_DURATION_BUCKETS},
+        {duration_unit, false}
     ]),
     prometheus_histogram:declare([
         {name, asobi_world_duration_seconds},
         {help, "Wall-clock duration of a finished world."},
         {labels, []},
-        {buckets, ?MATCH_DURATION_BUCKETS}
+        {buckets, ?MATCH_DURATION_BUCKETS},
+        {duration_unit, false}
     ]),
     prometheus_histogram:declare([
         {name, asobi_matchmaker_wait_seconds},
         {help, "Time players waited for a matchmaker group to form."},
         {labels, [mode]},
-        {buckets, ?WAIT_BUCKETS}
+        {buckets, ?WAIT_BUCKETS},
+        {duration_unit, false}
     ]),
     prometheus_histogram:declare([
         {name, asobi_session_duration_seconds},
         {help, "Wall-clock duration of a player session."},
         {labels, []},
-        {buckets, ?SESSION_DURATION_BUCKETS}
+        {buckets, ?SESSION_DURATION_BUCKETS},
+        {duration_unit, false}
     ]),
     prometheus_histogram:declare([
         {name, asobi_world_tick_duration_seconds},
         {help, "Sampled world tick duration, about once a second per world."},
         {labels, []},
-        {buckets, ?TICK_BUCKETS}
+        {buckets, ?TICK_BUCKETS},
+        {duration_unit, false}
     ]),
     prometheus_histogram:declare([
         {name, asobi_vote_duration_seconds},
         {help, "Wall-clock duration from vote start to resolution."},
         {labels, []},
-        {buckets, ?VOTE_DURATION_BUCKETS}
+        {buckets, ?VOTE_DURATION_BUCKETS},
+        {duration_unit, false}
     ]),
     ok.
 
@@ -313,6 +323,7 @@ gauges() ->
     prometheus_gauge:declare([
         {name, asobi_world_tick_max_duration_seconds},
         {help, "Worst world tick duration in the most recent sampling window."},
-        {labels, []}
+        {labels, []},
+        {duration_unit, false}
     ]),
     ok.

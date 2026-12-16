@@ -9,6 +9,7 @@
     world_phase_changed_records_labels/1,
     world_tick_records_duration_and_max/1,
     zone_events_increment_counters/1,
+    seconds_are_exported_as_seconds/1,
     matchmaker_formed_records_wait/1,
     session_disconnected_records_duration/1,
     ws_events_increment_counters/1,
@@ -28,6 +29,7 @@ all() ->
         world_phase_changed_records_labels,
         world_tick_records_duration_and_max,
         zone_events_increment_counters,
+        seconds_are_exported_as_seconds,
         matchmaker_formed_records_wait,
         session_disconnected_records_duration,
         ws_events_increment_counters,
@@ -95,6 +97,14 @@ world_tick_records_duration_and_max(_Config) ->
     ),
     ?assertEqual(1, histogram_count(asobi_world_tick_duration_seconds, [])),
     ?assertEqual(0.07, prometheus_gauge:value(asobi_world_tick_max_duration_seconds, [])).
+
+seconds_are_exported_as_seconds(_Config) ->
+    telemetry:execute([asobi, world, finished], #{duration_ms => 120_000, count => 1}, #{}),
+    Text = prometheus_text_format:format(),
+    ?assertNotEqual(nomatch, binary:match(Text, ~"asobi_world_duration_seconds_sum 120")),
+    ?assertNotEqual(
+        nomatch, binary:match(Text, ~"asobi_world_duration_seconds_bucket{le=\"60\"} 0")
+    ).
 
 zone_events_increment_counters(_Config) ->
     Meta = #{world_id => ~"w1", coords => {3, 4}},
