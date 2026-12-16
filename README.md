@@ -62,6 +62,11 @@ Not on Nova? Return `scrape/0` from any handler you already run, or mount
 | `asobi_world_player_left_total` | counter | - |
 | `asobi_world_phase_changed_total` | counter | `from_phase`, `to_phase` |
 | `asobi_world_duration_seconds` | histogram | - |
+| `asobi_world_tick_duration_seconds` | histogram | - |
+| `asobi_world_tick_max_duration_seconds` | gauge | - |
+| `asobi_zone_opened_total` | counter | - |
+| `asobi_zone_closed_total` | counter | - |
+| `asobi_zone_tick_skipped_total` | counter | - |
 | `asobi_matchmaker_queued_total` | counter | `mode` |
 | `asobi_matchmaker_removed_total` | counter | `reason` |
 | `asobi_matchmaker_formed_total` | counter | `mode` |
@@ -93,7 +98,7 @@ Not on Nova? Return `scrape/0` from any handler you already run, or mount
 | `asobi_auth_cache_sweeps_total` | counter | - |
 
 High-cardinality identifiers (`match_id`, `world_id`, `player_id`,
-`sender_id`, `vote_id`, `item_id`, `channel_id`, `peer_ip`) are kept out of
+`sender_id`, `vote_id`, `item_id`, `channel_id`, `peer_ip`, `coords`) are kept out of
 labels; they stay on the raw telemetry events for tracing sinks (e.g.
 `opentelemetry_asobi`) that can afford per-entity cardinality.
 

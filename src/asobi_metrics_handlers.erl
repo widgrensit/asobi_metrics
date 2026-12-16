@@ -23,6 +23,10 @@ throws, which would silently blank out every metric.
     [asobi, world, player_joined],
     [asobi, world, player_left],
     [asobi, world, phase_changed],
+    [asobi, world, tick],
+    [asobi, zone, opened],
+    [asobi, zone, closed],
+    [asobi, zone, tick_skipped],
     [asobi, matchmaker, queued],
     [asobi, matchmaker, removed],
     [asobi, matchmaker, formed],
@@ -115,6 +119,30 @@ do_handle([asobi, world, phase_changed], _Measurements, Meta, _Config) ->
     prometheus_counter:inc(asobi_world_phase_changed_total, [
         label(maps:get(from_phase, Meta, undefined)), label(maps:get(to_phase, Meta, undefined))
     ]),
+    ok;
+do_handle([asobi, world, tick], Measurements, _Meta, _Config) ->
+    prometheus_histogram:observe(
+        asobi_world_tick_duration_seconds,
+        [],
+        ms_to_seconds(maps:get(duration_ms, Measurements, 0))
+    ),
+    prometheus_gauge:set(
+        asobi_world_tick_max_duration_seconds,
+        [],
+        ms_to_seconds(maps:get(max_duration_ms, Measurements, 0))
+    ),
+    ok;
+do_handle([asobi, zone, opened], _Measurements, _Meta, _Config) ->
+    prometheus_counter:inc(asobi_zone_opened_total, []),
+    ok;
+do_handle([asobi, zone, closed], _Measurements, _Meta, _Config) ->
+    prometheus_counter:inc(asobi_zone_closed_total, []),
+    ok;
+do_handle([asobi, zone, tick_skipped], Measurements, _Meta, _Config) ->
+    case maps:get(count, Measurements, 0) of
+        N when is_integer(N), N > 0 -> prometheus_counter:inc(asobi_zone_tick_skipped_total, [], N);
+        _ -> ok
+    end,
     ok;
 do_handle([asobi, matchmaker, queued], _Measurements, Meta, _Config) ->
     prometheus_counter:inc(asobi_matchmaker_queued_total, [mode(Meta)]),

@@ -7,6 +7,9 @@
     setup_is_idempotent/1,
     match_lifecycle_increments_counters/1,
     world_phase_changed_records_labels/1,
+    world_tick_records_duration_and_max/1,
+    zone_events_increment_counters/1,
+    seconds_are_exported_as_seconds/1,
     matchmaker_formed_records_wait/1,
     session_disconnected_records_duration/1,
     ws_events_increment_counters/1,
@@ -24,6 +27,9 @@ all() ->
         setup_is_idempotent,
         match_lifecycle_increments_counters,
         world_phase_changed_records_labels,
+        world_tick_records_duration_and_max,
+        zone_events_increment_counters,
+        seconds_are_exported_as_seconds,
         matchmaker_formed_records_wait,
         session_disconnected_records_duration,
         ws_events_increment_counters,
@@ -82,6 +88,33 @@ world_phase_changed_records_labels(_Config) ->
     ?assertEqual(
         1, counter_value(asobi_world_phase_changed_total, [~"lobby", ~"combat"])
     ).
+
+world_tick_records_duration_and_max(_Config) ->
+    telemetry:execute(
+        [asobi, world, tick],
+        #{duration_ms => 12, max_duration_ms => 70, zone_count => 13, count => 1},
+        #{world_id => ~"w1"}
+    ),
+    ?assertEqual(1, histogram_count(asobi_world_tick_duration_seconds, [])),
+    ?assertEqual(0.07, prometheus_gauge:value(asobi_world_tick_max_duration_seconds, [])).
+
+seconds_are_exported_as_seconds(_Config) ->
+    telemetry:execute([asobi, world, finished], #{duration_ms => 120_000, count => 1}, #{}),
+    Text = prometheus_text_format:format(),
+    ?assertNotEqual(nomatch, binary:match(Text, ~"asobi_world_duration_seconds_sum 120")),
+    ?assertNotEqual(
+        nomatch, binary:match(Text, ~"asobi_world_duration_seconds_bucket{le=\"60\"} 0")
+    ).
+
+zone_events_increment_counters(_Config) ->
+    Meta = #{world_id => ~"w1", coords => {3, 4}},
+    telemetry:execute([asobi, zone, opened], #{count => 1}, Meta),
+    telemetry:execute([asobi, zone, opened], #{count => 1}, Meta),
+    telemetry:execute([asobi, zone, closed], #{count => 1}, Meta),
+    telemetry:execute([asobi, zone, tick_skipped], #{count => 5}, #{world_id => ~"w1"}),
+    ?assertEqual(2, counter_value(asobi_zone_opened_total, [])),
+    ?assertEqual(1, counter_value(asobi_zone_closed_total, [])),
+    ?assertEqual(5, counter_value(asobi_zone_tick_skipped_total, [])).
 
 matchmaker_formed_records_wait(_Config) ->
     telemetry:execute(

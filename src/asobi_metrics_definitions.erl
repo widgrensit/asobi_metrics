@@ -6,7 +6,7 @@ asobi's telemetry surface (see
 in `asobi`).
 
 High-cardinality keys (`match_id`, `world_id`, `player_id`, `sender_id`,
-`vote_id`, `item_id`, `channel_id`, `peer_ip`) deliberately stay out of every
+`vote_id`, `item_id`, `channel_id`, `peer_ip`, `coords`) deliberately stay out of every
 metric label; they remain on the raw telemetry events for tracing/audit sinks
 (e.g. `opentelemetry_asobi`) that can afford per-entity cardinality. Labels are
 limited to bounded, game/protocol-declared dimensions: `mode`, `reason`,
@@ -32,16 +32,24 @@ exported; correctness-critical money totals belong in the game's own ledger.
 -define(SESSION_DURATION_BUCKETS, [1, 10, 30, 60, 300, 900, 1800, 3600, 7200, 14400]).
 -define(WAIT_BUCKETS, [0.1, 0.5, 1, 5, 10, 30, 60, 120, 300]).
 -define(VOTE_DURATION_BUCKETS, [1, 5, 10, 15, 30, 60, 120, 300]).
+%% Straddles the tick rate: worlds default to 50 ms, and some run at 80 ms.
+-define(TICK_BUCKETS, [0.001, 0.005, 0.01, 0.025, 0.05, 0.08, 0.1, 0.25, 0.5, 1]).
 
+%% Every `_seconds` metric is declared with `{duration_unit, false}`: the values
+%% are already seconds. Without it prometheus.erl reads the suffix as a duration
+%% unit and converts each value from native time units, so 120 seconds would be
+%% exported as 1.2e-7.
 -spec declare() -> ok.
 declare() ->
     counters(),
     histograms(),
+    gauges(),
     ok.
 
 counters() ->
     match_counters(),
     world_counters(),
+    zone_counters(),
     matchmaker_counters(),
     session_counters(),
     ws_counters(),
@@ -96,6 +104,28 @@ world_counters() ->
         {name, asobi_world_phase_changed_total},
         {help, "Total world phase transitions."},
         {labels, [from_phase, to_phase]}
+    ]),
+    ok.
+
+%% Zones are lazy, so the live zone count is not derivable from the world
+%% count: it is `asobi_zone_opened_total - asobi_zone_closed_total` in PromQL.
+%% Two counters rather than a gauge, so an exporter attached after zones exist,
+%% or a lost close, does not leave a permanent drift.
+zone_counters() ->
+    prometheus_counter:declare([
+        {name, asobi_zone_opened_total},
+        {help, "Total zone processes started."},
+        {labels, []}
+    ]),
+    prometheus_counter:declare([
+        {name, asobi_zone_closed_total},
+        {help, "Total zone processes stopped (reaped, crashed or shut down)."},
+        {labels, []}
+    ]),
+    prometheus_counter:declare([
+        {name, asobi_zone_tick_skipped_total},
+        {help, "Total zone ticks skipped because the zone had not finished its previous tick."},
+        {labels, []}
     ]),
     ok.
 
@@ -246,30 +276,54 @@ histograms() ->
         {name, asobi_match_duration_seconds},
         {help, "Wall-clock duration of a finished match."},
         {labels, []},
-        {buckets, ?MATCH_DURATION_BUCKETS}
+        {buckets, ?MATCH_DURATION_BUCKETS},
+        {duration_unit, false}
     ]),
     prometheus_histogram:declare([
         {name, asobi_world_duration_seconds},
         {help, "Wall-clock duration of a finished world."},
         {labels, []},
-        {buckets, ?MATCH_DURATION_BUCKETS}
+        {buckets, ?MATCH_DURATION_BUCKETS},
+        {duration_unit, false}
     ]),
     prometheus_histogram:declare([
         {name, asobi_matchmaker_wait_seconds},
         {help, "Time players waited for a matchmaker group to form."},
         {labels, [mode]},
-        {buckets, ?WAIT_BUCKETS}
+        {buckets, ?WAIT_BUCKETS},
+        {duration_unit, false}
     ]),
     prometheus_histogram:declare([
         {name, asobi_session_duration_seconds},
         {help, "Wall-clock duration of a player session."},
         {labels, []},
-        {buckets, ?SESSION_DURATION_BUCKETS}
+        {buckets, ?SESSION_DURATION_BUCKETS},
+        {duration_unit, false}
+    ]),
+    prometheus_histogram:declare([
+        {name, asobi_world_tick_duration_seconds},
+        {help, "Sampled world tick duration, about once a second per world."},
+        {labels, []},
+        {buckets, ?TICK_BUCKETS},
+        {duration_unit, false}
     ]),
     prometheus_histogram:declare([
         {name, asobi_vote_duration_seconds},
         {help, "Wall-clock duration from vote start to resolution."},
         {labels, []},
-        {buckets, ?VOTE_DURATION_BUCKETS}
+        {buckets, ?VOTE_DURATION_BUCKETS},
+        {duration_unit, false}
+    ]),
+    ok.
+
+%% The worst tick in the last sampling window, kept apart from the sampled
+%% histogram because a sample hides exactly the spikes worth alerting on. With
+%% several worlds on a node it holds the most recent window reported by any.
+gauges() ->
+    prometheus_gauge:declare([
+        {name, asobi_world_tick_max_duration_seconds},
+        {help, "Worst world tick duration in the most recent sampling window."},
+        {labels, []},
+        {duration_unit, false}
     ]),
     ok.
