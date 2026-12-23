@@ -229,5 +229,5 @@ counter_value(Metric, Labels) ->
 histogram_count(Metric, Labels) ->
     case prometheus_histogram:value(Metric, Labels) of
         undefined -> 0;
-        {Buckets, _Sum} -> lists:sum(Buckets)
+        {Buckets, _Sum} when is_list(Buckets) -> lists:sum(Buckets)
     end.

@@ -6,7 +6,6 @@ on:
     paths-ignore: ['**.md', 'docs/**', 'LICENSE']
   pull_request:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
@@ -14,13 +13,16 @@ concurrency:
 
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.5.1
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.13.3
     permissions:
       contents: write
       pull-requests: write
     with:
       version-file: '.tool-versions'
       enable-ct: true
+      enable-elp-eqwalize: true
+      elp-eqwalize-scope: 'all'
+      enable-elp-lint: true
       enable-ex-doc: true
       enable-hank: true
       enable-audit: true
