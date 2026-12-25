@@ -39,6 +39,7 @@ exported; correctness-critical money totals belong in the game's own ledger.
 %% are already seconds. Without it prometheus.erl reads the suffix as a duration
 %% unit and converts each value from native time units, so 120 seconds would be
 %% exported as 1.2e-7.
+-doc "Declare every counter, gauge and histogram in the default Prometheus registry.".
 -spec declare() -> ok.
 declare() ->
     counters(),

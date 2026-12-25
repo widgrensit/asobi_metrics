@@ -57,6 +57,7 @@ throws, which would silently blank out every metric.
 
 -define(LABEL_MAX, 128).
 
+-doc "Attach `handle/4` to every asobi event under `HandlerId`; a second attach is a no-op.".
 -spec attach(term()) -> ok.
 attach(HandlerId) ->
     case telemetry:attach_many(HandlerId, ?EVENTS, fun ?MODULE:handle/4, []) of
@@ -64,11 +65,13 @@ attach(HandlerId) ->
         {error, already_exists} -> ok
     end.
 
+-doc "Detach the handlers attached under `HandlerId`, if any.".
 -spec detach(term()) -> ok.
 detach(HandlerId) ->
     _ = telemetry:detach(HandlerId),
     ok.
 
+-doc "Update the metrics for one telemetry event. Never raises: a failure is logged.".
 -spec handle(telemetry:event_name(), map(), map(), term()) -> ok.
 handle(Event, Measurements, Meta, Config) ->
     try
